@@ -1,25 +1,45 @@
 {
   "expo": {
-    "name": "bible-app",
-    "slug": "bible-app",
+    "name": "Bible in One Year",
+    "slug": "bible-in-one-year",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#101a25",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.bibleyear.app"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Bible in One Year",
+      "shortName": "Bible Year",
+      "themeColor": "#101a25",
+      "backgroundColor": "#101a25"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Bible in One Year to record your reflections and prayers.",
+          "recordAudioAndroid": true
+        }
+      ],
+      "expo-sharing",
+      "expo-font"
+    ],
+    "scheme": "bibleyear",
+    "backgroundColor": "#101a25"
   }
 }
