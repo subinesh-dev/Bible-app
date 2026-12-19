@@ -2,14 +2,15 @@ import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { colors } from '../lib/theme';
+import { makeStyles, useTheme } from '../lib/theme';
+import { MiniPlayer } from './MiniPlayer';
 
-const BAR_HEIGHT = 64;
-const BUBBLE = 52; // gold button
-const BUBBLE_TOP = -24; // bubble's top edge, relative to the bar's top edge
-const NOTCH_DEPTH = 34; // how far the curve dips into the bar
-const NOTCH_HALF = 40; // half-width of the dip at its widest
-const SHOULDER = 16; // length of the smooth shoulders where the dip meets the flat edge
+const BAR_HEIGHT = 50;
+const BUBBLE = 42; // gold button
+const BUBBLE_TOP = -20; // bubble's top edge, relative to the bar's top edge
+const NOTCH_DEPTH = 27; // how far the curve dips into the bar
+const NOTCH_HALF = 33; // half-width of the dip at its widest
+const SHOULDER = 14; // length of the smooth shoulders where the dip meets the flat edge
 
 /** Outline of the bar's top edge with a rounded dip centred on `cx`. */
 function topEdge(cx: number, w: number) {
@@ -29,6 +30,8 @@ function topEdge(cx: number, w: number) {
  * selected tab.
  */
 export function RaisedTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const [width, setWidth] = useState(0);
   const tabWidth = width / state.routes.length;
   const height = BAR_HEIGHT + insets.bottom;
@@ -63,6 +66,8 @@ export function RaisedTabBar({ state, descriptors, emitter, navigateToTab, inset
   const edge = width ? topEdge(cx, width) : '';
 
   return (
+    <View style={{ backgroundColor: colors.bg }}>
+    {activeRoute.name === 'read' ? <MiniPlayer /> : null}
     <View style={[s.bar, { height }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {width ? (
         <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -78,7 +83,7 @@ export function RaisedTabBar({ state, descriptors, emitter, navigateToTab, inset
           pointerEvents="none"
           style={[s.bubble, { left: cx - BUBBLE / 2, transform: [{ scale: pop }] }]}
         >
-          {activeIcon?.({ focused: true, color: colors.onGold, size: 24 })}
+          {activeIcon?.({ focused: true, color: colors.onGold, size: 20 })}
         </Animated.View>
       ) : null}
 
@@ -102,7 +107,7 @@ export function RaisedTabBar({ state, descriptors, emitter, navigateToTab, inset
               style={s.tab}
             >
               <View style={[s.icon, focused && { opacity: 0 }]}>
-                {options.tabBarIcon?.({ focused: false, color: colors.faint, size: 24 })}
+                {options.tabBarIcon?.({ focused: false, color: colors.faint, size: 20 })}
               </View>
               <Text style={[s.label, focused && s.labelActive]} numberOfLines={1}>
                 {label}
@@ -112,15 +117,16 @@ export function RaisedTabBar({ state, descriptors, emitter, navigateToTab, inset
         })}
       </View>
     </View>
+    </View>
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   bar: { backgroundColor: colors.bg, overflow: 'visible' },
   row: { flexDirection: 'row', flex: 1 },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 10, gap: 4 },
-  icon: { height: 26, alignItems: 'center', justifyContent: 'center' },
-  label: { color: colors.faint, fontSize: 12, fontWeight: '500' },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6, gap: 2 },
+  icon: { height: 22, alignItems: 'center', justifyContent: 'center' },
+  label: { color: colors.faint, fontSize: 11, fontWeight: '500' },
   labelActive: { color: colors.gold, fontWeight: '700' },
   bubble: {
     position: 'absolute',
@@ -137,4 +143,4 @@ const s = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
   },
-});
+}));

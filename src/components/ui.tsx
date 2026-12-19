@@ -1,23 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ComponentProps, ReactNode, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleProp,
-  StyleSheet,
-  Text,
-  TextInput,
-  TextInputProps,
-  TextStyle,
-  View,
-  ViewStyle,
-} from 'react-native';
+import { Pressable, ScrollView, StyleProp, Text, TextInput, TextInputProps, TextStyle, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, radius, serif, space } from '../lib/theme';
+import { makeStyles, radius, serif, space, useTheme, withAlpha } from '../lib/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+  const styles = useUiStyles();
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       {scroll ? (
@@ -31,23 +21,40 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
   );
 }
 
-export function Header({ tag, title, subtitle }: { tag: string; title: string; subtitle?: string }) {
+export function Header({
+  tag,
+  title,
+  subtitle,
+  right,
+}: {
+  tag: string;
+  title: string;
+  subtitle?: string;
+  /** Optional control shown at the top right, such as the settings button. */
+  right?: ReactNode;
+}) {
+  const styles = useUiStyles();
   return (
-    <View style={{ marginBottom: space.sm }}>
-      <Text style={styles.tag}>{tag}</Text>
-      <Text style={styles.h1} accessibilityRole="header">
-        {title}
-      </Text>
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+    <View style={{ marginBottom: space.sm, flexDirection: 'row', alignItems: 'flex-start' }}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.tag}>{tag}</Text>
+        <Text style={styles.h1} accessibilityRole="header">
+          {title}
+        </Text>
+        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      </View>
+      {right}
     </View>
   );
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const styles = useUiStyles();
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
 export function H2({ children }: { children: ReactNode }) {
+  const styles = useUiStyles();
   return (
     <Text style={styles.h2} accessibilityRole="header">
       {children}
@@ -56,14 +63,17 @@ export function H2({ children }: { children: ReactNode }) {
 }
 
 export function Body({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
+  const styles = useUiStyles();
   return <Text style={[styles.body, style]}>{children}</Text>;
 }
 
 export function Small({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
+  const styles = useUiStyles();
   return <Text style={[styles.small, style]}>{children}</Text>;
 }
 
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const styles = useUiStyles();
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
@@ -78,6 +88,8 @@ type ButtonProps = {
 };
 
 export function Button({ title, icon, onPress, variant = 'secondary', disabled, accessibilityLabel, style }: ButtonProps) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   const primary = variant === 'primary';
   const fg = primary ? colors.onGold : variant === 'danger' ? colors.danger : colors.text;
   return (
@@ -105,6 +117,8 @@ export function Button({ title, icon, onPress, variant = 'secondary', disabled, 
 }
 
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   return (
     <View style={{ marginBottom: space.md }}>
       <Text style={styles.label}>{label}</Text>
@@ -131,6 +145,8 @@ export function Collapsible({
   children: ReactNode;
   initiallyOpen?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   const [open, setOpen] = useState(initiallyOpen);
   return (
     <View style={styles.collapsible}>
@@ -153,6 +169,8 @@ export function Collapsible({
 }
 
 export function Status({ text, tone = 'normal' }: { text: string; tone?: 'normal' | 'error' }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   if (!text) return null;
   return (
     <Text
@@ -166,6 +184,7 @@ export function Status({ text, tone = 'normal' }: { text: string; tone?: 'normal
 }
 
 export function ProgressBar({ value }: { value: number }) {
+  const styles = useUiStyles();
   return (
     <View style={styles.track}>
       <View style={[styles.fill, { width: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%` }]} />
@@ -173,7 +192,7 @@ export function ProgressBar({ value }: { value: number }) {
   );
 }
 
-export const styles = StyleSheet.create({
+const useUiStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.lg, paddingBottom: 40, maxWidth: 640, width: '100%', alignSelf: 'center' },
   tag: { color: colors.gold, letterSpacing: 1.8, textTransform: 'uppercase', fontSize: 12, fontWeight: '600' },
@@ -206,7 +225,7 @@ export const styles = StyleSheet.create({
   },
   buttonPrimary: { backgroundColor: colors.gold, borderColor: colors.gold },
   buttonGhost: { backgroundColor: 'transparent', borderColor: 'transparent' },
-  buttonDanger: { backgroundColor: 'transparent', borderColor: 'rgba(255,155,143,0.5)' },
+  buttonDanger: { backgroundColor: 'transparent', borderColor: withAlpha(colors.danger, 0.5) },
   iconButton: { width: 44, paddingHorizontal: 0 },
   buttonText: { fontSize: 15, color: colors.text },
   input: {
@@ -235,4 +254,4 @@ export const styles = StyleSheet.create({
   status: { color: colors.muted, fontSize: 14, lineHeight: 21, marginVertical: space.sm },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3, backgroundColor: colors.gold },
-});
+}));

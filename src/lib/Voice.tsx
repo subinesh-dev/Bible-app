@@ -42,7 +42,7 @@ type VoiceState = {
   say: (kind: Kind, text: string) => void;
   recordingPaused: boolean;
   startRecording: (kind: Kind, ref: string, cross: string) => Promise<void>;
-  stopRecording: () => Promise<void>;
+  stopRecording: (customRef?: string) => Promise<void>;
   togglePauseRecording: () => void;
   discardRecording: () => Promise<void>;
   saveText: (entry: VoiceEntry, original: string, revised: string) => Promise<boolean>;
@@ -118,7 +118,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     [busy, pauseIfPlaying, recorder, say],
   );
 
-  const stopRecording = useCallback(async () => {
+  const stopRecording = useCallback(async (customRef?: string) => {
     const meta = pending.current;
     if (!meta) return;
     pending.current = null;
@@ -140,7 +140,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       return;
     }
     const id = `${Date.now()}`;
-    const base = { kind: meta.kind, ref: meta.ref, cross: meta.cross, date: localDate(), original: '', revised: '', durationMs, createdAt: Number(id) };
+    const finalRef = customRef?.trim() || meta.ref;
+    const base = { kind: meta.kind, ref: finalRef, cross: meta.cross, date: localDate(), original: '', revised: '', durationMs, createdAt: Number(id) };
     try {
       const saved = await persistRecording(uri, id);
       await writeSaved([{ ...base, id, uri: saved }, ...savedRef.current]);

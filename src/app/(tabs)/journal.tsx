@@ -1,14 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { hms, RecordingItem } from '../components/RecordingItem';
-import { Body, Button, Collapsible, Field, Row, Screen, Status } from '../components/ui';
-import { Waveform } from '../components/Waveform';
-import { dayChapters, useApp } from '../lib/AppState';
-import { formatDate, label } from '../lib/bible';
-import { colors, radius, serif, space } from '../lib/theme';
-import { confirmDestructive, exportText } from '../lib/platform';
-import { useVoice, VoiceEntry } from '../lib/Voice';
+import { Animated, Easing, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { hms, RecordingItem } from '../../components/RecordingItem';
+import { Body, Button, Collapsible, Screen, Status } from '../../components/ui';
+import { Waveform } from '../../components/Waveform';
+import { dayChapters, useApp } from '../../lib/AppState';
+import { formatDate, label } from '../../lib/bible';
+import { makeStyles, radius, serif, space, useTheme, withAlpha } from '../../lib/theme';
+import { confirmDestructive } from '../../lib/platform';
+import { useVoice, VoiceEntry } from '../../lib/Voice';
 
 const BARS = 46;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -19,6 +19,8 @@ const monthOf = (iso: string) => {
 
 /** Gold disc with soft halos; the halos breathe while recording. */
 function MicDisc({ recording, paused, disabled, onPress }: { recording: boolean; paused: boolean; disabled: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!recording || paused) {
@@ -69,6 +71,8 @@ function ControlBar({
   onMain: () => void;
   onSave: () => void;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return (
     <View style={s.controls}>
       <Pressable onPress={onDiscard} disabled={!recording} accessibilityRole="button" accessibilityLabel="Discard recording" style={[s.ctrlSide, !recording && { opacity: 0.3 }]}>
@@ -91,11 +95,10 @@ function ControlBar({
 }
 
 export default function Journal() {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { day, spoken, notes, addNote, deleteNote } = useApp();
   const voice = useVoice();
-  const [ref, setRef] = useState('');
-  const [links, setLinks] = useState('');
-  const [editPassage, setEditPassage] = useState(false);
   const [typing, setTyping] = useState(false);
   const [note, setNote] = useState('');
   const [receipt, setReceipt] = useState('');
@@ -104,9 +107,14 @@ export default function Journal() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [autoPlay, setAutoPlay] = useState(false);
   const [levels, setLevels] = useState<number[]>([]);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [recName, setRecName] = useState('');
+
+  const defaultRecName = `Recording ${voice.entries.length + 1}`;
 
   const dayRef = dayChapters(day).map(label).join(', ');
-  const passage = ref.trim() || (spoken ? label(spoken) : dayRef);
+  // Each reflection is tagged with the chapter playing, or else the day's chapters.
+  const passage = spoken ? label(spoken) : dayRef;
   const recording = voice.recordingKind === 'Thought';
   const otherBusy = voice.busy && !recording;
 
@@ -122,24 +130,27 @@ export default function Journal() {
     if (recording) setLevels([]);
   }, [recording]);
 
-  const start = () => voice.startRecording('Thought', passage, links.trim());
+  const start = () => voice.startRecording('Thought', defaultRecName, '');
   const onMain = () => (recording ? voice.togglePauseRecording() : start());
+  const openSaveDialog = () => {
+    if (!recording) return;
+    if (!voice.recordingPaused) voice.togglePauseRecording();
+    setRecName('');
+    setSaveOpen(true);
+  };
+  const confirmSave = async () => {
+    const name = recName.trim() || defaultRecName;
+    setSaveOpen(false);
+    setRecName('');
+    await voice.stopRecording(name);
+  };
 
   const saveTyped = async () => {
     const text = note.trim();
     if (!text) return;
     const ok = await addNote({ ref: passage, text });
-    setReceipt(ok ? 'Saved on this device.' : 'Saved for this session. Export to keep it.');
+    setReceipt(ok ? 'Saved on this device.' : 'Saved for this session.');
     setNote('');
-  };
-
-  const exportNotes = async () => {
-    if (!notes.length) return setReceipt('No reflections to export yet.');
-    try {
-      await exportText('Bible Reflections.txt', notes.map((n) => `${n.date} — ${n.ref}\n${n.text}`).join('\n\n'));
-    } catch {
-      setReceipt('Could not export the notes.');
-    }
   };
 
   const groups = useMemo(() => {
@@ -161,58 +172,55 @@ export default function Journal() {
 
   return (
     <Screen>
-      <View style={s.topRow}>
-        <View>
-          <Text style={s.tag}>YOUR WORDS</Text>
-          <Text style={s.title} accessibilityRole="header">
-            Voice journal
-          </Text>
-        </View>
+      <Text style={s.tag}>YOUR WORDS</Text>
+      <View style={s.switch} accessibilityRole="tablist">
         <Pressable
-          onPress={() => setTyping((t) => !t)}
-          accessibilityRole="button"
-          accessibilityLabel={typing ? 'Close typing' : 'Type instead'}
-          style={({ pressed }) => [s.roundBtn, typing && s.roundBtnOn, pressed && { opacity: 0.8 }]}
+          onPress={() => setTyping(false)}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: !typing }}
+          style={[s.switchItem, !typing && s.switchOn]}
         >
-          <Ionicons name={typing ? 'close' : 'create-outline'} size={20} color={typing ? colors.onGold : colors.text} />
+          <Ionicons name={!typing ? 'mic' : 'mic-outline'} size={15} color={!typing ? colors.onGold : colors.muted} />
+          <Text style={[s.switchText, !typing && { color: colors.onGold }]}>Voice</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setTyping(true)}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: typing }}
+          style={[s.switchItem, typing && s.switchOn]}
+        >
+          <Ionicons name={typing ? 'create' : 'create-outline'} size={15} color={typing ? colors.onGold : colors.muted} />
+          <Text style={[s.switchText, typing && { color: colors.onGold }]}>Text</Text>
         </Pressable>
       </View>
 
-      {/* Passage this reflection is about */}
-      <Pressable onPress={() => setEditPassage((e) => !e)} accessibilityRole="button" style={s.passage}>
-        <Ionicons name="book-outline" size={16} color={colors.gold} />
-        <Text style={s.passageText} numberOfLines={1}>
-          {passage}
-          {links.trim() ? `  ·  ${links.trim()}` : ''}
-        </Text>
-        <Ionicons name={editPassage ? 'chevron-up' : 'pencil'} size={14} color={colors.muted} />
-      </Pressable>
-      {editPassage ? (
-        <View style={s.passageEdit}>
-          <Field label="Bible reference" value={ref} onChangeText={setRef} placeholder="e.g. Matthew 26:30–36" />
-          <Field label="Related passages" value={links} onChangeText={setLinks} placeholder="e.g. Mark 14:26–32" />
-        </View>
-      ) : null}
 
       {typing ? (
         <View style={s.typeCard}>
-          <Field label="Your words" value={note} onChangeText={setNote} multiline autoFocus />
-          <Row>
-            <Button variant="primary" icon="save-outline" title="Save typed reflection" onPress={saveTyped} disabled={!note.trim()} style={{ flexGrow: 1 }} />
-            <Button icon="download-outline" title="Export typed notes" onPress={exportNotes} style={{ flexGrow: 1 }} />
-          </Row>
+          <Text style={s.typeLabel}>Your words</Text>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            multiline
+            autoFocus
+            placeholder="Write your reflection…"
+            placeholderTextColor={colors.faint}
+            accessibilityLabel="Your words"
+            style={s.typeInput}
+          />
+          <Button variant="primary" icon="save-outline" title="Save typed reflection" onPress={saveTyped} disabled={!note.trim()} />
           <Status text={receipt} />
         </View>
       ) : (
         <View style={s.recorder}>
-          <MicDisc recording={recording} paused={voice.recordingPaused} disabled={otherBusy} onPress={recording ? voice.stopRecording : start} />
+          <MicDisc recording={recording} paused={voice.recordingPaused} disabled={otherBusy} onPress={recording ? openSaveDialog : start} />
           <Text style={s.timer} accessibilityLabel={`Recorded ${hms(recording ? voice.durationMillis : 0)}`}>
             {hms(recording ? voice.durationMillis : 0)}
           </Text>
           <Text style={s.state}>{recording ? (voice.recordingPaused ? 'Paused' : 'Recording') : 'Tap the microphone to speak a thought'}</Text>
 
           <View style={s.waveBand}>
-            <Waveform levels={bars} height={70} progress={0.5} active={recording ? colors.gold : colors.border} muted="rgba(67,84,106,0.5)" />
+            <Waveform levels={bars} height={70} progress={0.5} active={recording ? colors.gold : colors.border} muted={withAlpha(colors.border, 0.5)} />
             <View style={s.playhead} pointerEvents="none">
               <View style={s.playheadDot} />
               <View style={s.playheadLine} />
@@ -226,7 +234,7 @@ export default function Journal() {
             disabled={otherBusy}
             onDiscard={voice.discardRecording}
             onMain={onMain}
-            onSave={voice.stopRecording}
+            onSave={openSaveDialog}
           />
           <Text style={s.status} accessibilityLiveRegion="polite">
             {voice.message.Thought || 'Saved privately on this device. Nothing is sent anywhere.'}
@@ -315,16 +323,58 @@ export default function Journal() {
       ) : null}
 
       <Text style={s.footer}>No automatic transcription, AI editing or NotebookLM upload. Save the original audio you want to keep.</Text>
+
+      <Modal visible={saveOpen} transparent animationType="fade" onRequestClose={() => setSaveOpen(false)} statusBarTranslucent>
+        <View style={s.modalBackdrop}>
+          <View style={s.modalCard}>
+            <Text style={s.modalTitle} accessibilityRole="header">
+              Save recording
+            </Text>
+            <Text style={s.modalSub}>Enter a name, or tap Save to use “{defaultRecName}”.</Text>
+            <TextInput
+              value={recName}
+              onChangeText={setRecName}
+              autoFocus
+              placeholder={defaultRecName}
+              placeholderTextColor={colors.faint}
+              returnKeyType="done"
+              onSubmitEditing={confirmSave}
+              accessibilityLabel="Recording name"
+              style={s.modalInput}
+            />
+            <View style={s.modalActions}>
+              <Pressable onPress={() => setSaveOpen(false)} accessibilityRole="button" style={({ pressed }) => [s.modalCancel, pressed && { opacity: 0.75 }]}>
+                <Text style={s.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={confirmSave} accessibilityRole="button" style={({ pressed }) => [s.modalSave, pressed && { opacity: 0.85 }]}>
+                <Ionicons name="checkmark" size={18} color={colors.onGold} />
+                <Text style={s.modalSaveText}>Save</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
 
 const DISC = 112;
 
-const s = StyleSheet.create({
-  topRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  tag: { color: colors.gold, letterSpacing: 1.8, fontSize: 12, fontWeight: '600' },
-  title: { color: colors.text, fontFamily: serif, fontSize: 30, lineHeight: 38, marginTop: 4 },
+const useStyles = makeStyles((colors) => ({
+  tag: { color: colors.gold, letterSpacing: 1.8, fontSize: 12, fontWeight: '600', textAlign: 'center', marginBottom: space.sm },
+  switch: {
+    flexDirection: 'row',
+    alignSelf: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    padding: 3,
+    marginBottom: space.md,
+  },
+  switchItem: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.lg, height: 34, borderRadius: radius.pill },
+  switchOn: { backgroundColor: colors.gold },
+  switchText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
   roundBtn: {
     width: 40,
     height: 40,
@@ -336,20 +386,6 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   roundBtnOn: { backgroundColor: colors.gold, borderColor: colors.gold },
-  passage: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    alignSelf: 'center',
-    maxWidth: '100%',
-    marginTop: space.md,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.goldSoft,
-  },
-  passageText: { color: colors.gold, fontSize: 14, fontWeight: '600', flexShrink: 1 },
-  passageEdit: { marginTop: space.md },
   typeCard: {
     marginTop: space.md,
     padding: space.lg,
@@ -358,11 +394,24 @@ const s = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
+  typeLabel: { color: colors.muted, fontSize: 13, fontWeight: '600', marginBottom: space.xs },
+  typeInput: {
+    minHeight: 168,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    paddingHorizontal: 0,
+    paddingVertical: space.xs,
+    color: colors.text,
+    fontSize: 16,
+    lineHeight: 24,
+    textAlignVertical: 'top',
+    marginBottom: space.md,
+  },
   recorder: { alignItems: 'center', marginTop: space.lg },
   discStage: { width: DISC + 56, height: DISC + 56, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', borderRadius: 999 },
-  haloOuter: { width: DISC + 56, height: DISC + 56, backgroundColor: 'rgba(241,209,139,0.08)' },
-  haloInner: { width: DISC + 24, height: DISC + 24, backgroundColor: 'rgba(241,209,139,0.16)', borderWidth: 1, borderColor: 'rgba(241,209,139,0.35)' },
+  haloOuter: { width: DISC + 56, height: DISC + 56, backgroundColor: withAlpha(colors.gold, 0.08) },
+  haloInner: { width: DISC + 24, height: DISC + 24, backgroundColor: withAlpha(colors.gold, 0.16), borderWidth: 1, borderColor: withAlpha(colors.gold, 0.35) },
   disc: {
     width: DISC,
     height: DISC,
@@ -376,7 +425,7 @@ const s = StyleSheet.create({
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
   },
-  discOn: { backgroundColor: '#c2493d' },
+  discOn: { backgroundColor: colors.record },
   timer: { color: colors.text, fontSize: 40, fontWeight: '700', letterSpacing: 1, fontVariant: ['tabular-nums'], marginTop: space.sm },
   state: { color: colors.muted, fontSize: 13, marginTop: 2 },
   waveBand: {
@@ -448,4 +497,55 @@ const s = StyleSheet.create({
   month: { color: colors.faint, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', marginTop: space.sm, marginBottom: space.sm },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: space.lg },
   footer: { color: colors.faint, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: space.xl },
-});
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space.lg,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: colors.cardRaised,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: space.lg,
+  },
+  modalTitle: { color: colors.text, fontFamily: serif, fontSize: 22 },
+  modalSub: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
+  modalInput: {
+    minHeight: 46,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
+    borderRadius: radius.sm,
+    backgroundColor: colors.inputBg,
+    color: colors.text,
+    fontSize: 16,
+    paddingHorizontal: 12,
+    marginTop: space.md,
+  },
+  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm, marginTop: space.lg },
+  modalCancel: {
+    height: 42,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCancelText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  modalSave: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 42,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.gold,
+    justifyContent: 'center',
+  },
+  modalSaveText: { color: colors.onGold, fontSize: 14, fontWeight: '800' },
+}));

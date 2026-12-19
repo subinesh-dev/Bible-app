@@ -37,7 +37,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "build:web": "expo export -p web && node scripts/web-routes.js"
+    "build:web": "expo export -p web && node scripts/web-routes.js",
+    "lint": "expo lint"
   },
   "private": true
 }

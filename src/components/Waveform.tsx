@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../lib/theme';
+import { useTheme } from '../lib/theme';
 
 /**
  * Vertical bars, centred on a horizontal axis. `levels` are 0–1.
@@ -9,8 +9,8 @@ export function Waveform({
   levels,
   height = 56,
   progress = 1,
-  active = colors.gold,
-  muted = colors.border,
+  active,
+  muted,
   barWidth = 3,
   gap = 3,
 }: {
@@ -22,6 +22,9 @@ export function Waveform({
   barWidth?: number;
   gap?: number;
 }) {
+  const { colors } = useTheme();
+  const on = active ?? colors.gold;
+  const off = muted ?? colors.border;
   const cut = Math.round(progress * levels.length);
   return (
     <View style={[s.row, { height, gap }]} pointerEvents="none">
@@ -32,7 +35,7 @@ export function Waveform({
             width: barWidth,
             height: Math.max(3, Math.min(1, l) * height),
             borderRadius: barWidth,
-            backgroundColor: i < cut ? active : muted,
+            backgroundColor: i < cut ? on : off,
           }}
         />
       ))}
